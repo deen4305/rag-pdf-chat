@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RAG PDF Chat | R Shahabuddin</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: #0f0f1a;
+            color: #fff;
+            min-height: 100vh;
+        }
+        .header {
+            background: linear-gradient(135deg, #1a1a2e, #16213e);
+            padding: 20px;
+            text-align: center;
+            border-bottom: 2px solid #00d4ff;
+        }
+        .header h1 { color: #00d4ff; font-size: 2rem; }
+        .header p { color: #aaa; margin-top: 5px; }
+        .container {
+            max-width: 900px;
+            margin: 30px auto;
+            padding: 0 20px;
+        }
+        .upload-section {
+            background: #1a1a2e;
+            border: 2px dashed #00d4ff;
+            border-radius: 12px;
+            padding: 30px;
+            text-align: center;
+            margin-bottom: 25px;
+        }
+        .upload-section h2 { color: #00d4ff; margin-bottom: 15px; }
+        .upload-btn {
+            background: linear-gradient(135deg, #00d4ff, #0099cc);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            margin-top: 10px;
+        }
+        .upload-btn:hover { opacity: 0.9; }
+        input[type="file"] { display: none; }
+        .file-label {
+            background: #16213e;
+            border: 1px solid #00d4ff;
+            color: #00d4ff;
+            padding: 10px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            display: inline-block;
+            margin-bottom: 10px;
+        }
+        .status-badge {
+            display: inline-block;
+            padding: 6px 15px;
+            border-radius: 20px;
+            font-size: 14px;
+            margin-top: 10px;
+        }
+        .status-ready { background: #00aa44; }
+        .status-waiting { background: #aa6600; }
+        .chat-section {
+            background: #1a1a2e;
+            border-radius: 12px;
+            padding: 25px;
+            border: 1px solid #333;
+        }
+        .chat-section h2 { color: #00d4ff; margin-bottom: 15px; }
+        .chat-box {
+            height: 400px;
+            overflow-y: auto;
+            background: #0f0f1a;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 15px;
+            border: 1px solid #333;
+        }
+        .message {
+            margin-bottom: 15px;
+            padding: 12px 15px;
+            border-radius: 8px;
+            line-height: 1.5;
+        }
+        .user-msg {
+            background: #16213e;
+            border-left: 3px solid #00d4ff;
+            margin-left: 20%;
+        }
+        .bot-msg {
+            background: #1e1e3a;
+            border-left: 3px solid #00aa44;
+            margin-right: 20%;
+        }
+        .msg-label {
+            font-size: 11px;
+            color: #888;
+            margin-bottom: 5px;
+            text-transform: uppercase;
+        }
+        .input-area {
+            display: flex;
+            gap: 10px;
+        }
+        .question-input {
+            flex: 1;
+            background: #0f0f1a;
+            border: 1px solid #333;
+            color: #fff;
+            padding: 12px 15px;
+            border-radius: 8px;
+            font-size: 15px;
+            outline: none;
+        }
+        .question-input:focus { border-color: #00d4ff; }
+        .ask-btn {
+            background: linear-gradient(135deg, #00d4ff, #0099cc);
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 15px;
+        }
+        .ask-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .loading { color: #00d4ff; font-style: italic; }
+        .upload-status { margin-top: 10px; color: #00aa44; }
+        .error { color: #ff4444; }
+        .footer {
+            text-align: center;
+            padding: 20px;
+            color: #555;
+            margin-top: 30px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <h1>🤖 RAG PDF Chat</h1>
+    <p>Upload any PDF and chat with it using AI | Built by R Shahabuddin</p>
+</div>
+
+<div class="container">
+
+    <!-- Upload Section -->
+    <div class="upload-section">
+        <h2>📄 Upload Your PDF</h2>
+        <p style="color:#aaa; margin-bottom:15px;">Upload a PDF file to start chatting with it</p>
+        <label class="file-label" for="pdfFile">📁 Choose PDF File</label>
+        <input type="file" id="pdfFile" accept=".pdf" onchange="uploadPDF()">
+        <br>
+        <div id="uploadStatus" class="upload-status"></div>
+        <div id="statusBadge" class="status-badge status-waiting">⏳ Waiting for PDF...</div>
+    </div>
+
+    <!-- Chat Section -->
+    <div class="chat-section">
+        <h2>💬 Chat with PDF</h2>
+        <div class="chat-box" id="chatBox">
+            <div class="message bot-msg">
+                <div class="msg-label">🤖 AI Assistant</div>
+                Hello! Please upload a PDF first, then ask me anything about it!
+            </div>
+        </div>
+        <div class="input-area">
+            <input
+                type="text"
+                class="question-input"
+                id="questionInput"
+                placeholder="Ask a question about your PDF..."
+                onkeypress="handleKeyPress(event)"
+            >
+            <button class="ask-btn" id="askBtn" onclick="askQuestion()">Ask ➤</button>
+        </div>
+    </div>
+
+</div>
+
+<div class="footer">
+    <p>Built with FastAPI • LangChain • FAISS • OpenAI | R Shahabuddin | Doneswari Technologies LLP</p>
+</div>
+
+<script>
+    async function uploadPDF() {
+        const fileInput = document.getElementById('pdfFile');
+        const file = fileInput.files[0];
+        if (!file) return;
+
+        const statusDiv = document.getElementById('uploadStatus');
+        const badge = document.getElementById('statusBadge');
+
+        statusDiv.innerHTML = '⏳ Uploading and processing PDF...';
+        statusDiv.className = 'upload-status loading';
+
+        const formData = new FormData();
+        formData.append('file', file);
+
+        try {
+            const response = await fetch('/upload', {
+                method: 'POST',
+                body: formData
+            });
+            const data = await response.json();
+
+            if (response.ok) {
+                statusDiv.innerHTML = '✅ ' + data.message;
+                statusDiv.className = 'upload-status';
+                badge.innerHTML = '✅ PDF Ready - Start Chatting!';
+                badge.className = 'status-badge status-ready';
+                addMessage('bot', `PDF "${data.filename}" loaded! Ask me anything about it.`);
+            } else {
+                statusDiv.innerHTML = '❌ ' + data.detail;
+                statusDiv.className = 'upload-status error';
+            }
+        } catch (error) {
+            statusDiv.innerHTML = '❌ Error uploading PDF';
+            statusDiv.className = 'upload-status error';
+        }
+    }
+
+    async function askQuestion() {
+        const input = document.getElementById('questionInput');
+        const question = input.value.trim();
+        if (!question) return;
+
+        addMessage('user', question);
+        input.value = '';
+
+        const askBtn = document.getElementById('askBtn');
+        askBtn.disabled = true;
+        askBtn.innerHTML = '⏳';
+
+        addMessage('bot', '<span class="loading">Thinking...</span>', 'loading-msg');
+
+        try {
+            const response = await fetch('/ask', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ question: question })
+            });
+            const data = await response.json();
+
+            // Remove loading message
+            const loadingMsg = document.getElementById('loading-msg');
+            if (loadingMsg) loadingMsg.remove();
+
+            if (response.ok) {
+                addMessage('bot', data.answer);
+            } else {
+                addMessage('bot', '❌ ' + data.detail);
+            }
+        } catch (error) {
+            const loadingMsg = document.getElementById('loading-msg');
+            if (loadingMsg) loadingMsg.remove();
+            addMessage('bot', '❌ Error getting answer. Please try again.');
+        }
+
+        askBtn.disabled = false;
+        askBtn.innerHTML = 'Ask ➤';
+    }
+
+    function addMessage(type, text, id = '') {
+        const chatBox = document.getElementById('chatBox');
+        const div = document.createElement('div');
+        div.className = `message ${type === 'user' ? 'user-msg' : 'bot-msg'}`;
+        if (id) div.id = id;
+        div.innerHTML = `
+            <div class="msg-label">${type === 'user' ? '👤 You' : '🤖 AI Assistant'}</div>
+            ${text}
+        `;
+        chatBox.appendChild(div);
+        chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    function handleKeyPress(event) {
+        if (event.key === 'Enter') askQuestion();
+    }
+</script>
+
+</body>
+</html>
